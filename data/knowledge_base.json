@@ -1,0 +1,44 @@
+[
+  {
+    "paragraph_id": "1005.11(c)(1)",
+    "source": "Reg E",
+    "product_type": "bank_account",
+    "text": "A financial institution shall investigate errors within 10 business days of receiving a notice of error from the consumer. The institution may take up to 45 calendar days if provisional credit is given.",
+    "source_url": "https://www.ecfr.gov/current/title-12/chapter-X/part-1005/section-1005.11"
+  },
+  {
+    "paragraph_id": "1005.11(c)(2)",
+    "source": "Reg E",
+    "product_type": "bank_account",
+    "text": "For errors involving accounts opened less than 30 business days before the date of the alleged error, the institution has 20 business days to investigate.",
+    "source_url": "https://www.ecfr.gov/current/title-12/chapter-X/part-1005/section-1005.11"
+  },
+  {
+    "paragraph_id": "1005.11(b)(1)",
+    "source": "Reg E",
+    "product_type": "money_transfer",
+    "text": "The term 'error' means an unauthorised electronic fund transfer; an incorrect EFT to or from a consumer's account; an omission of an EFT from a periodic statement.",
+    "source_url": "https://www.ecfr.gov/current/title-12/chapter-X/part-1005/section-1005.11"
+  },
+  {
+    "paragraph_id": "1026.13(a)(1)",
+    "source": "Reg Z",
+    "product_type": "credit_card",
+    "text": "A billing error means a reflection on a periodic statement of an extension of credit that is not made to the consumer or to a person who has actual, implied, or apparent authority to use the consumer's credit card.",
+    "source_url": "https://www.ecfr.gov/current/title-12/chapter-X/part-1026/section-1026.13"
+  },
+  {
+    "paragraph_id": "1026.13(c)(1)",
+    "source": "Reg Z",
+    "product_type": "credit_card",
+    "text": "The card issuer must acknowledge receipt of the billing error notice within 30 days of receiving it and must resolve the error within two complete billing cycles (not to exceed 90 days).",
+    "source_url": "https://www.ecfr.gov/current/title-12/chapter-X/part-1026/section-1026.13"
+  },
+  {
+    "paragraph_id": "1026.13(d)(1)",
+    "source": "Reg Z",
+    "product_type": "credit_card",
+    "text": "During a billing error investigation the creditor may not restrict or close an account because the billing error amount is unpaid, and may not report the amount as delinquent.",
+    "source_url": "https://www.ecfr.gov/current/title-12/chapter-X/part-1026/section-1026.13"
+  }
+]
