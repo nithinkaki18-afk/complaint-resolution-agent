@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+*.pyo
+.env
+audit_log.jsonl
+trace_log.jsonl
+*.egg-info/
+.venv/
