@@ -5,6 +5,7 @@ In production: use opencensus-ext-azure or azure-monitor-opentelemetry.
 
 from __future__ import annotations
 import datetime
+from datetime import timezone as _tz
 import json
 from pathlib import Path
 
@@ -23,7 +24,7 @@ class Tracer:
             self._spans[complaint_id] = []
         self._spans[complaint_id].append({
             "step": step,
-            "start": datetime.datetime.utcnow().isoformat() + "Z",
+            "start": datetime.datetime.now(_tz.utc).isoformat().replace("+00:00", "Z"),
             "end": None,
             "attributes": {},
         })
@@ -32,7 +33,7 @@ class Tracer:
         spans = self._spans.get(complaint_id, [])
         for span in reversed(spans):
             if span["step"] == step and span["end"] is None:
-                span["end"] = datetime.datetime.utcnow().isoformat() + "Z"
+                span["end"] = datetime.datetime.now(_tz.utc).isoformat().replace("+00:00", "Z")
                 span["attributes"] = {k: str(v) for k, v in attributes.items()}
                 self._flush_span(complaint_id, span)
                 return

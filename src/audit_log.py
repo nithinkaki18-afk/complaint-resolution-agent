@@ -7,6 +7,7 @@ Schema mirrors the assignment Part E requirement (8 required fields).
 from __future__ import annotations
 import json
 import datetime
+from datetime import timezone as _tz
 from pathlib import Path
 
 LOG_PATH = Path(__file__).parent.parent / "audit_log.jsonl"
@@ -35,7 +36,7 @@ class AuditLog:
             "prompt_version": prompt_version,
             "decision": decision,
             "approver": approver,
-            "timestamp": datetime.datetime.utcnow().isoformat() + "Z",
+            "timestamp": datetime.datetime.now(_tz.utc).isoformat().replace("+00:00", "Z"),
         }
         with open(self._path, "a") as f:
             f.write(json.dumps(row) + "\n")

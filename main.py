@@ -7,12 +7,17 @@ Usage:
 """
 
 from __future__ import annotations
+import sys
+# Ensure UTF-8 output on Windows consoles that default to cp1252
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 import asyncio
 import argparse
 import json
 from pathlib import Path
 
-from agent import build_kernel, add_triage_function, add_resolution_function, process_complaint
+from agent import build_kernel_auto, add_triage_function, add_resolution_function, process_complaint
 from src.knowledge_base import KnowledgeBase
 from src.deadline_tool import DeadlineTool
 from src.guardrail import GuardrailChecker
@@ -25,12 +30,12 @@ COMPLAINTS_FILE = DATA_DIR / "sample_complaints.json"
 
 
 def print_case_record(case: dict) -> None:
-    sep = "─" * 70
+    sep = "-" * 70
     print(f"\n{sep}")
     print(f"  CASE RECORD: {case.get('complaint_id', 'N/A')}")
     print(sep)
     if case.get("status") == "BLOCKED":
-        print(f"  🛑  STATUS: BLOCKED — {case.get('reason')}")
+        print(f"  [BLOCKED]  STATUS: BLOCKED -- {case.get('reason')}")
         print(sep)
         return
     print(f"  Product       : {case.get('product')}")
@@ -53,7 +58,7 @@ async def run_pipeline(complaint_ids: list[str] | None = None) -> None:
     if complaint_ids:
         complaints = [c for c in complaints if c["complaint_id"] in complaint_ids]
 
-    kernel = build_kernel()
+    kernel = build_kernel_auto()
     add_triage_function(kernel)
     add_resolution_function(kernel)
 
@@ -64,21 +69,24 @@ async def run_pipeline(complaint_ids: list[str] | None = None) -> None:
     audit = AuditLog()
     tracer = Tracer()
 
+    import os
+    mock_mode = os.getenv("USE_MOCK_LLM", "false").lower() == "true"
+    mode_label = "OFFLINE / Mock LLM" if mock_mode else "Live LLM"
     print(f"\n{'='*70}")
-    print("  Complaint Resolution AI Agent — Microsoft Stack Demo")
+    print(f"  Complaint Resolution AI Agent — Microsoft Stack Demo  [{mode_label}]")
     print(f"{'='*70}")
     print(f"  Processing {len(complaints)} complaint(s)...\n")
 
     for complaint in complaints:
-        print(f"\n▶  Processing {complaint['complaint_id']}: {complaint['narrative'][:80]}...")
+        print(f"\n>>  Processing {complaint['complaint_id']}: {complaint['narrative'][:80]}...")
         case = await process_complaint(
             complaint, kernel, kb, deadline_tool, guardrail, approval_flow, audit, tracer
         )
         print_case_record(case)
         tracer.print_trace(complaint["complaint_id"])
 
-    print(f"\n✅  Audit log written → audit_log.jsonl")
-    print(f"✅  Trace log written → trace_log.jsonl")
+    print(f"\n[OK]  Audit log written -> audit_log.jsonl")
+    print(f"[OK]  Trace log written -> trace_log.jsonl")
     print(f"\n  Audit log contents:")
     for row in AuditLog().read_all():
         print(f"  {row}")

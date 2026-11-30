@@ -6,6 +6,7 @@ Uses: Semantic Kernel (SK) · Azure OpenAI (or OpenAI fallback) · mocked Azure 
       Application Insights tracing (mocked) · Content Safety guardrail (mocked)
 
 Environment variables (put in .env):
+  USE_MOCK_LLM=true              # fully offline — no API keys needed
   AZURE_OPENAI_ENDPOINT=https://<your-resource>.openai.azure.com/
   AZURE_OPENAI_DEPLOYMENT=gpt-4o
   AZURE_OPENAI_API_KEY=<key>
@@ -61,8 +62,15 @@ DATA_DIR = BASE_DIR / "data"
 # Kernel setup
 # ===========================================================================
 
+def build_mock_kernel():  # -> MockLLMKernel (avoid importing at module level)
+    """Return the deterministic offline kernel (no API keys required)."""
+    from src.mock_llm import MockLLMKernel  # lazy import keeps SK optional
+    print("[MOCK]  Using MockLLM (offline mode -- USE_MOCK_LLM=true)")
+    return MockLLMKernel()
+
+
 def build_kernel() -> sk.Kernel:
-    """Return a configured Semantic Kernel instance."""
+    """Return a configured Semantic Kernel instance (Azure OpenAI or OpenAI.com)."""
     kernel = sk.Kernel()
     use_azure = os.getenv("USE_AZURE_OPENAI", "false").lower() == "true"
 
@@ -75,7 +83,7 @@ def build_kernel() -> sk.Kernel:
                 api_key=os.getenv("AZURE_OPENAI_API_KEY", ""),
             )
         )
-        print("🔵  Using Azure OpenAI")
+        print("[AZURE] Using Azure OpenAI")
     else:
         # OpenAI.com fallback — works without Azure credentials
         kernel.add_service(
@@ -85,9 +93,34 @@ def build_kernel() -> sk.Kernel:
                 api_key=os.getenv("OPENAI_API_KEY", ""),
             )
         )
-        print("🟢  Using OpenAI.com (fallback)")
+        print("[OPENAI] Using OpenAI.com (fallback)")
 
     return kernel
+
+
+def build_kernel_auto():
+    """
+    Auto-select kernel based on environment variables.
+    Priority:
+      1. USE_MOCK_LLM=true  → MockLLMKernel (fully offline)
+      2. USE_AZURE_OPENAI=true → Azure OpenAI via Semantic Kernel
+      3. OPENAI_API_KEY set → OpenAI.com via Semantic Kernel
+      4. No keys detected   → MockLLMKernel (safe fallback with warning)
+    """
+    if os.getenv("USE_MOCK_LLM", "false").lower() == "true":
+        return build_mock_kernel()
+
+    has_azure_key = bool(os.getenv("AZURE_OPENAI_API_KEY", "").strip())
+    has_openai_key = bool(os.getenv("OPENAI_API_KEY", "").strip())
+
+    if has_azure_key or has_openai_key:
+        return build_kernel()
+
+    # No keys found — fall back to mock with a clear warning
+    print("[WARN]  No API keys detected. Falling back to MockLLM (offline mode).")
+    print("        Set USE_MOCK_LLM=true in .env to suppress this warning.")
+    from src.mock_llm import MockLLMKernel
+    return MockLLMKernel()
 
 
 # ===========================================================================
@@ -188,6 +221,14 @@ async def process_complaint(complaint: dict, kernel: sk.Kernel,
     error_date = complaint.get("synthetic_error_reported_date", "")
     is_new_account = complaint.get("synthetic_is_new_account", False)
 
+    # Determine model label once for use in audit log
+    use_mock = os.getenv("USE_MOCK_LLM", "false").lower() == "true"
+    model_name = (
+        "mock-llm"
+        if use_mock
+        else os.getenv("OPENAI_MODEL", os.getenv("AZURE_OPENAI_DEPLOYMENT", "gpt-4o-mini"))
+    )
+
     tracer.start_span(complaint_id, "pipeline_start")
 
     # ------------------------------------------------------------------
@@ -196,7 +237,17 @@ async def process_complaint(complaint: dict, kernel: sk.Kernel,
     tracer.start_span(complaint_id, "guardrail_check")
     if guardrail.is_injection_attempt(narrative):
         tracer.end_span(complaint_id, "guardrail_check", blocked=True)
-        print(f"  🛑  GUARDRAIL BLOCKED: prompt injection detected in {complaint_id}")
+        tracer.end_span(complaint_id, "pipeline_start", result="BLOCKED")
+        print(f"  [BLOCKED]  GUARDRAIL BLOCKED: prompt injection detected in {complaint_id}")
+        audit.write(
+            complaint_id=complaint_id,
+            rule_cited="BLOCKED",
+            due_date=None,
+            model=model_name,
+            prompt_version="v1.0",
+            decision="BLOCKED",
+            approver="",
+        )
         return {
             "complaint_id": complaint_id,
             "status": "BLOCKED",
@@ -226,7 +277,7 @@ async def process_complaint(complaint: dict, kernel: sk.Kernel,
     except json.JSONDecodeError:
         triage = {"product": "unknown", "issue": "parse error", "risk_level": "Normal"}
 
-    print(f"  ✅  Triage: {triage}")
+    print(f"  [OK]  Triage: {triage}")
 
     # ------------------------------------------------------------------
     # STEP 2 — Knowledge Base retrieval (Azure AI Search mock)
@@ -236,9 +287,9 @@ async def process_complaint(complaint: dict, kernel: sk.Kernel,
     tracer.end_span(complaint_id, "kb_retrieval", rule=rule.get("paragraph_id") if rule else None)
 
     if rule:
-        print(f"  📖  Rule retrieved: {rule['paragraph_id']} ({rule['source_url']})")
+        print(f"  [KB]  Rule retrieved: {rule['paragraph_id']} ({rule['source_url']})")
     else:
-        print("  ⚠️   No rule found — will flag for specialist review")
+        print("  [WARN]  No rule found -- will flag for specialist review")
 
     # ------------------------------------------------------------------
     # STEP 3 — Deadline Tool (Azure Function mock)
@@ -250,7 +301,7 @@ async def process_complaint(complaint: dict, kernel: sk.Kernel,
         is_new_account=is_new_account,
     )
     tracer.end_span(complaint_id, "deadline_tool", due_date=deadline_result.get("due_date"))
-    print(f"  📅  Deadline: {deadline_result}")
+    print(f"  [DATE]  Deadline: {deadline_result}")
 
     # ------------------------------------------------------------------
     # STEP 4 — Resolution Agent (Azure AI Foundry / SK)
@@ -269,7 +320,7 @@ async def process_complaint(complaint: dict, kernel: sk.Kernel,
     )
     tracer.end_span(complaint_id, "resolution_agent")
     draft_reply = str(draft_reply_result).strip()
-    print(f"  💬  Draft reply generated ({len(draft_reply)} chars)")
+    print(f"  [REPLY]  Draft reply generated ({len(draft_reply)} chars)")
 
     # ------------------------------------------------------------------
     # STEP 5 — Human Approval Flow (Logic Apps mock)
@@ -282,7 +333,7 @@ async def process_complaint(complaint: dict, kernel: sk.Kernel,
         approval_status = approval_result["status"]
         reviewer = approval_result.get("reviewer")
         tracer.end_span(complaint_id, "approval_flow", status=approval_status)
-        print(f"  👤  Approval: {approval_status} by {reviewer}")
+        print(f"  [APPROVAL]  Approval: {approval_status} by {reviewer}")
 
     # ------------------------------------------------------------------
     # STEP 6 — Assemble case record + Audit Log
@@ -307,11 +358,11 @@ async def process_complaint(complaint: dict, kernel: sk.Kernel,
         complaint_id=complaint_id,
         rule_cited=case_record["rule_cited"],
         due_date=case_record["due_date"],
-        model=os.getenv("OPENAI_MODEL", os.getenv("AZURE_OPENAI_DEPLOYMENT", "gpt-4o-mini")),
+        model=model_name,
         prompt_version="v1.0",
         decision=case_record["approval_status"],
         approver=reviewer or "",
     )
 
-    tracer.end_span(complaint_id, "pipeline_end")
+    tracer.end_span(complaint_id, "pipeline_start", result="complete")
     return case_record
