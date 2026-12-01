@@ -2,7 +2,7 @@
 ### Agentic AI on the Microsoft Stack · Semantic Kernel + Azure AI Foundry
 
 > **Pre-Interview Technical Assignment** — working demo of a complaint-resolution copilot.
-> Design note is in `design_note.html` (submitted 24 hours before the interview).
+> Design note is in `design_note.html`.
 
 ---
 
