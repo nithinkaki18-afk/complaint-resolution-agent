@@ -220,6 +220,9 @@ async def process_complaint(complaint: dict, kernel: sk.Kernel,
     narrative = complaint["narrative"]
     error_date = complaint.get("synthetic_error_reported_date", "")
     is_new_account = complaint.get("synthetic_is_new_account", False)
+    first_deposit_date = complaint.get("synthetic_first_deposit_date", None)
+    billing_cycle_days = complaint.get("synthetic_billing_cycle_days", None)
+    transaction_type = complaint.get("synthetic_transaction_type", None)
 
     # Determine model label once for use in audit log
     use_mock = os.getenv("USE_MOCK_LLM", "false").lower() == "true"
@@ -227,6 +230,11 @@ async def process_complaint(complaint: dict, kernel: sk.Kernel,
         "mock-llm"
         if use_mock
         else os.getenv("OPENAI_MODEL", os.getenv("AZURE_OPENAI_DEPLOYMENT", "gpt-4o-mini"))
+    )
+    execution_mode = (
+        "mock-llm" if use_mock
+        else ("azure-openai" if os.getenv("USE_AZURE_OPENAI", "false").lower() == "true"
+              else "openai")
     )
 
     tracer.start_span(complaint_id, "pipeline_start")
@@ -247,6 +255,8 @@ async def process_complaint(complaint: dict, kernel: sk.Kernel,
             prompt_version="v1.0",
             decision="BLOCKED",
             approver="",
+            execution_mode=execution_mode,
+            approval_required=False,
         )
         return {
             "complaint_id": complaint_id,
@@ -275,36 +285,95 @@ async def process_complaint(complaint: dict, kernel: sk.Kernel,
     try:
         triage = json.loads(triage_text)
     except json.JSONDecodeError:
-        triage = {"product": "unknown", "issue": "parse error", "risk_level": "Normal"}
+        triage = {"product": "unknown", "issue": "parse error", "risk_level": "Normal",
+                  "needs_manual_review": False}
 
     print(f"  [OK]  Triage: {triage}")
 
     # ------------------------------------------------------------------
-    # STEP 2 — Knowledge Base retrieval (Azure AI Search mock)
+    # STEP 2 — Initial fee-check (before KB retrieval)
     # ------------------------------------------------------------------
-    tracer.start_span(complaint_id, "kb_retrieval")
-    rule = kb.retrieve(triage["product"], narrative)
-    tracer.end_span(complaint_id, "kb_retrieval", rule=rule.get("paragraph_id") if rule else None)
-
-    if rule:
-        print(f"  [KB]  Rule retrieved: {rule['paragraph_id']} ({rule['source_url']})")
-    else:
-        print("  [WARN]  No rule found -- will flag for specialist review")
+    needs_manual_review = triage.get("needs_manual_review", False)
+    manual_review_reason = None
 
     # ------------------------------------------------------------------
     # STEP 3 — Deadline Tool (Azure Function mock)
+    # Runs BEFORE KB retrieval so citation-driven lookup is authoritative.
     # ------------------------------------------------------------------
     tracer.start_span(complaint_id, "deadline_tool")
+    # For fee-only complaints, pass empty rule_code — deadline tool will
+    # apply the standard fallback; we override due_date to None below.
+    # Determine regulation prefix for the deadline tool based on product type.
+    # This routes the deadline tool to the correct regulation without requiring
+    # the KB result first (the KB now follows the deadline tool's citation).
+    product = triage.get("product", "bank_account")
+    if product == "credit_card":
+        deadline_rule_code = "1026"   # → _calculate_reg_z
+    else:
+        deadline_rule_code = "1005"   # → _calculate_reg_e
+
     deadline_result = deadline_tool.calculate(
-        rule_code=rule["paragraph_id"] if rule else "",
+        rule_code=deadline_rule_code,
         error_date=error_date,
         is_new_account=is_new_account,
+        transaction_type=transaction_type,
+        first_deposit_date=first_deposit_date,
+        billing_cycle_days=billing_cycle_days,
     )
     tracer.end_span(complaint_id, "deadline_tool", due_date=deadline_result.get("due_date"))
     print(f"  [DATE]  Deadline: {deadline_result}")
 
+    # Merge manual review flags from deadline tool
+    if deadline_result.get("needs_manual_review"):
+        needs_manual_review = True
+        manual_review_reason = deadline_result.get("manual_review_reason")
+
     # ------------------------------------------------------------------
-    # STEP 4 — Resolution Agent (Azure AI Foundry / SK)
+    # STEP 4a — Knowledge Base retrieval (Azure AI Search mock)
+    # Uses citation from deadline tool for exact paragraph matching.
+    # ------------------------------------------------------------------
+    tracer.start_span(complaint_id, "kb_retrieval")
+
+    # Fee-only complaints: KB returns None immediately
+    if needs_manual_review and triage.get("needs_manual_review", False):
+        rule = None
+        print("  [WARN]  No rule found -- will flag for specialist review")
+    else:
+        # First: citation-driven exact lookup using the deadline tool's paragraph
+        deadline_citation = deadline_result.get("citation", "")
+        rule = kb.retrieve_by_citation(deadline_citation, triage["product"])
+        if rule is None:
+            # Fallback: scored retrieval
+            rule = kb.retrieve(triage["product"], narrative, is_new_account=is_new_account)
+
+        # Fee-only complaint detected by KB (no EFT element)
+        if rule is None and triage["product"] in ("bank_account", "money_transfer"):
+            needs_manual_review = True
+            if not manual_review_reason:
+                manual_review_reason = "No applicable Reg E rule found; complaint may require specialist review"
+
+        if rule:
+            print(f"  [KB]  Rule retrieved: {rule['paragraph_id']} ({rule['source_url']})")
+        else:
+            print("  [WARN]  No rule found -- will flag for specialist review")
+
+    tracer.end_span(complaint_id, "kb_retrieval", rule=rule.get("paragraph_id") if rule else None)
+
+    # ------------------------------------------------------------------
+    # STEP 4b — Override deadline for MANUAL_REVIEW_REQUIRED cases
+    # When no regulation is applicable, do not assign a spurious deadline.
+    # ------------------------------------------------------------------
+    if needs_manual_review and rule is None:
+        # Suppress the auto-calculated deadline — regulatory applicability is unestablished
+        deadline_result = {
+            **deadline_result,
+            "due_date": None,
+            "needs_manual_review": True,
+            "manual_review_reason": manual_review_reason or deadline_result.get("manual_review_reason"),
+        }
+
+    # ------------------------------------------------------------------
+    # STEP 5 — Resolution Agent (Azure AI Foundry / SK)
     # ------------------------------------------------------------------
     tracer.start_span(complaint_id, "resolution_agent")
     draft_reply_result = await kernel.invoke(
@@ -316,6 +385,12 @@ async def process_complaint(complaint: dict, kernel: sk.Kernel,
             rule_text=rule["text"] if rule else "No matching rule found.",
             rule_url=rule["source_url"] if rule else "N/A",
             deadline=deadline_result.get("due_date", "TBD"),
+            citation=deadline_result.get("citation", ""),
+            deadline_type=deadline_result.get("deadline_type", ""),
+            provisional_credit_required=deadline_result.get("provisional_credit_required", False),
+            needs_manual_review=needs_manual_review,
+            ack_due_date=deadline_result.get("ack_due_date", ""),
+            resolution_due_date=deadline_result.get("resolution_due_date", ""),
         ),
     )
     tracer.end_span(complaint_id, "resolution_agent")
@@ -323,21 +398,41 @@ async def process_complaint(complaint: dict, kernel: sk.Kernel,
     print(f"  [REPLY]  Draft reply generated ({len(draft_reply)} chars)")
 
     # ------------------------------------------------------------------
-    # STEP 5 — Human Approval Flow (Logic Apps mock)
+    # STEP 6 — Human Approval Flow (Logic Apps mock)
     # ------------------------------------------------------------------
-    approval_status = "N/A"
+    approval_status = "PROCESSED"
     reviewer = None
-    if triage["risk_level"] == "High":
+    approval_required = triage["risk_level"] == "High" and not needs_manual_review
+
+    if needs_manual_review and rule is None:
+        # Manual review required — bypass normal approval routing
+        approval_status = "MANUAL_REVIEW_REQUIRED"
+        reviewer = None
+    elif triage["risk_level"] == "High":
         tracer.start_span(complaint_id, "approval_flow")
         approval_result = approval_flow.request_approval(complaint_id, triage, draft_reply)
         approval_status = approval_result["status"]
         reviewer = approval_result.get("reviewer")
         tracer.end_span(complaint_id, "approval_flow", status=approval_status)
         print(f"  [APPROVAL]  Approval: {approval_status} by {reviewer}")
+    else:
+        # Normal-risk — processed automatically, no human reviewer
+        approval_status = "PROCESSED"
+        reviewer = None
 
     # ------------------------------------------------------------------
-    # STEP 6 — Assemble case record + Audit Log
+    # STEP 7 — Assemble case record + Audit Log
     # ------------------------------------------------------------------
+    # Determine final status
+    if approval_status == "Approved":
+        final_status = "Approved"
+    elif approval_status == "PROCESSED":
+        final_status = "PROCESSED"
+    elif approval_status == "MANUAL_REVIEW_REQUIRED":
+        final_status = "MANUAL_REVIEW_REQUIRED"
+    else:
+        final_status = approval_status  # e.g. "Rejected"
+
     case_record = {
         "complaint_id": complaint_id,
         "product": triage.get("product"),
@@ -347,11 +442,18 @@ async def process_complaint(complaint: dict, kernel: sk.Kernel,
         "rule_source": rule["source"] if rule else "N/A",
         "rule_url": rule["source_url"] if rule else "N/A",
         "due_date": deadline_result.get("due_date"),
+        "ack_due_date": deadline_result.get("ack_due_date"),
+        "resolution_due_date": deadline_result.get("resolution_due_date"),
+        "outer_limit_due_date": deadline_result.get("outer_limit_due_date"),
         "deadline_working": deadline_result.get("working"),
+        "deadline_type": deadline_result.get("deadline_type"),
+        "citation": deadline_result.get("citation"),
         "draft_reply": draft_reply,
         "approval_status": approval_status,
         "reviewer": reviewer,
-        "status": "Approved" if approval_status in ("Approved", "N/A") else approval_status,
+        "needs_manual_review": needs_manual_review,
+        "manual_review_reason": manual_review_reason or deadline_result.get("manual_review_reason"),
+        "status": final_status,
     }
 
     audit.write(
@@ -362,6 +464,11 @@ async def process_complaint(complaint: dict, kernel: sk.Kernel,
         prompt_version="v1.0",
         decision=case_record["approval_status"],
         approver=reviewer or "",
+        citation=deadline_result.get("citation"),
+        deadline_type=deadline_result.get("deadline_type"),
+        calculation_assumptions=deadline_result.get("calculation_assumptions"),
+        approval_required=approval_required,
+        execution_mode=execution_mode,
     )
 
     tracer.end_span(complaint_id, "pipeline_start", result="complete")
