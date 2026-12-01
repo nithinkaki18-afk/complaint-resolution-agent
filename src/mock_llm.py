@@ -63,14 +63,26 @@ _HIGH_RISK_PATTERNS = re.compile(
     re.I,
 )
 
+# Fee-only patterns for bank accounts (not an EFT — Reg E does not automatically apply)
+_FEE_ONLY_PATTERNS = re.compile(
+    r"\batm\s*fee\b|\boverdraft\s*fee\b|\bmonthly\s*fee\b|\bservice\s*fee\b|\bfee\s*I\s*was\s*told\b",
+    re.I,
+)
+
+_EFT_PATTERNS = re.compile(
+    r"unauthori[sz]ed|transfer|eft|electronic\s*fund|wire|ach|remittance|not\s*received|never\s*arrived",
+    re.I,
+)
+
 
 def _mock_triage(narrative: str) -> dict:
     """
     Classify a complaint narrative deterministically.
-    Returns {"product": ..., "issue": ..., "risk_level": ...}.
+    Returns {"product": ..., "issue": ..., "risk_level": ..., "needs_manual_review": ...}.
     """
     product = "bank_account"
     issue = "general complaint"
+    needs_manual_review = False
 
     for pattern, prd, iss, _ in _TRIAGE_RULES:
         if pattern.search(narrative):
@@ -90,7 +102,18 @@ def _mock_triage(narrative: str) -> dict:
 
     risk_level = "High" if _HIGH_RISK_PATTERNS.search(narrative) else "Normal"
 
-    return {"product": product, "issue": issue, "risk_level": risk_level}
+    # Fee-only bank account complaints without EFT element → manual review
+    if product in ("bank_account",) and issue == "unexpected fee":
+        if not _EFT_PATTERNS.search(narrative):
+            needs_manual_review = True
+            risk_level = "Normal"
+
+    return {
+        "product": product,
+        "issue": issue,
+        "risk_level": risk_level,
+        "needs_manual_review": needs_manual_review,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -103,6 +126,12 @@ def _mock_resolution(
     rule_text: str,
     rule_url: str,
     deadline: str,
+    citation: str = "",
+    deadline_type: str = "",
+    provisional_credit_required: bool = False,
+    needs_manual_review: bool = False,
+    ack_due_date: str = "",
+    resolution_due_date: str = "",
 ) -> str:
     """
     Compose a plain-language draft reply without an LLM.
@@ -121,6 +150,15 @@ def _mock_resolution(
 
     issue_label = triage.get("issue", "your complaint")
 
+    # Manual review path — always precedes other checks
+    if needs_manual_review or triage.get("needs_manual_review"):
+        return (
+            "[SIMULATED RESPONSE] Dear Customer, thank you for contacting us regarding "
+            f"{issue_label} on your {product_label}. "
+            "This complaint requires manual review by a specialist. "
+            "A member of our compliance team will be in touch shortly."
+        )
+
     if paragraph_id == "N/A" or not rule_text or rule_text == "No matching rule found.":
         return (
             "[SIMULATED RESPONSE] Dear Customer, thank you for contacting us regarding "
@@ -131,11 +169,28 @@ def _mock_resolution(
     # Truncate rule_text to first sentence for the citation snippet
     first_sentence = rule_text.split(".")[0].strip() + "."
 
+    # Build citation reference
+    cite_ref = citation if citation and citation != "N/A" else paragraph_id
+
+    # Distinguish Reg Z (ack + resolution) vs Reg E (single deadline)
+    if ack_due_date and resolution_due_date:
+        deadline_clause = (
+            f"We are required to acknowledge your notice by {ack_due_date} "
+            f"and to complete our investigation by {resolution_due_date}."
+        )
+    else:
+        deadline_clause = f"We are required to complete our investigation by {deadline}."
+
+    provisional_note = ""
+    if provisional_credit_required:
+        provisional_note = " A provisional credit may be applied to your account pending investigation."
+
     return (
         f"[SIMULATED RESPONSE] Dear Customer, we have received your complaint regarding "
         f"{issue_label} on your {product_label}. "
-        f"Under {paragraph_id}, {first_sentence} "
-        f"We are required to complete our investigation by {deadline}. "
+        f"Under {cite_ref}, {first_sentence} "
+        f"{deadline_clause}"
+        f"{provisional_note} "
         f"For full regulatory details please see {rule_url}."
     )
 
@@ -194,6 +249,12 @@ class MockLLMKernel:
                 rule_text=args_dict.get("rule_text", ""),
                 rule_url=args_dict.get("rule_url", "N/A"),
                 deadline=args_dict.get("deadline", "TBD"),
+                citation=args_dict.get("citation", ""),
+                deadline_type=args_dict.get("deadline_type", ""),
+                provisional_credit_required=args_dict.get("provisional_credit_required", False),
+                needs_manual_review=args_dict.get("needs_manual_review", False),
+                ack_due_date=args_dict.get("ack_due_date", ""),
+                resolution_due_date=args_dict.get("resolution_due_date", ""),
             )
             return MockKernelResult(reply)
 

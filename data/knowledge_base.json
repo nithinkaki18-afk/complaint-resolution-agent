@@ -1,44 +1,134 @@
 [
   {
+    "paragraph_id": "1005.11(a)(1)",
+    "source": "Reg E",
+    "product_type": "bank_account",
+    "text": "The term 'error' means an unauthorised electronic fund transfer; an incorrect electronic fund transfer to or from the consumer's account; an omission of an electronic fund transfer from a periodic statement; a computational or bookkeeping error made by the financial institution relating to an electronic fund transfer; the consumer's receipt of an incorrect amount of money from an electronic terminal; an electronic fund transfer not identified in accordance with the requirements of §1005.9 or §1005.10(a); or the consumer's request for documentation required by §1005.9 or §1005.10(a) or additional information or clarification concerning an electronic fund transfer.",
+    "source_url": "https://www.consumerfinance.gov/rules-policy/regulations/1005/11/",
+    "regulation": "1005",
+    "deadline_days": null,
+    "deadline_type": null,
+    "requires_provisional_credit": false,
+    "is_new_account_exception": false
+  },
+  {
     "paragraph_id": "1005.11(c)(1)",
     "source": "Reg E",
     "product_type": "bank_account",
-    "text": "A financial institution shall investigate errors within 10 business days of receiving a notice of error from the consumer. The institution may take up to 45 calendar days if provisional credit is given.",
-    "source_url": "https://www.ecfr.gov/current/title-12/chapter-X/part-1005/section-1005.11"
+    "text": "A financial institution shall investigate errors and report the results to the consumer within 10 business days of receiving a notice of error. The institution shall correct the error within one business day after determining that an error occurred.",
+    "source_url": "https://www.consumerfinance.gov/rules-policy/regulations/1005/11/",
+    "regulation": "1005",
+    "deadline_days": 10,
+    "deadline_type": "business",
+    "requires_provisional_credit": false,
+    "is_new_account_exception": false
   },
   {
     "paragraph_id": "1005.11(c)(2)",
     "source": "Reg E",
     "product_type": "bank_account",
-    "text": "For errors involving accounts opened less than 30 business days before the date of the alleged error, the institution has 20 business days to investigate.",
-    "source_url": "https://www.ecfr.gov/current/title-12/chapter-X/part-1005/section-1005.11"
+    "text": "If the financial institution is unable to complete its investigation within 10 business days, the institution may take up to 45 calendar days to investigate if it provisionally credits the consumer's account in the amount of the alleged error (including interest where applicable) within 10 business days. The institution must notify the consumer of the provisional credit.",
+    "source_url": "https://www.consumerfinance.gov/rules-policy/regulations/1005/11/",
+    "regulation": "1005",
+    "deadline_days": 45,
+    "deadline_type": "calendar",
+    "requires_provisional_credit": true,
+    "is_new_account_exception": false
   },
   {
-    "paragraph_id": "1005.11(b)(1)",
+    "paragraph_id": "1005.11(c)(3)(i)",
+    "source": "Reg E",
+    "product_type": "bank_account",
+    "text": "For errors involving accounts that have been open for 30 calendar days or less (new accounts), the institution may take up to 20 business days (instead of 10 business days) to investigate and resolve the error.",
+    "source_url": "https://www.consumerfinance.gov/rules-policy/regulations/1005/11/",
+    "regulation": "1005",
+    "deadline_days": 20,
+    "deadline_type": "business",
+    "requires_provisional_credit": false,
+    "is_new_account_exception": true
+  },
+  {
+    "paragraph_id": "1005.11(c)(3)(ii)",
+    "source": "Reg E",
+    "product_type": "bank_account",
+    "text": "For errors involving a point-of-sale debit card transaction, or for errors involving a new account (open 30 calendar days or less), the institution may take up to 90 calendar days to investigate if it provisionally credits the consumer's account within the applicable initial period (10 or 20 business days).",
+    "source_url": "https://www.consumerfinance.gov/rules-policy/regulations/1005/11/",
+    "regulation": "1005",
+    "deadline_days": 90,
+    "deadline_type": "calendar",
+    "requires_provisional_credit": true,
+    "is_new_account_exception": true
+  },
+  {
+    "paragraph_id": "1005.11(a)(1)",
     "source": "Reg E",
     "product_type": "money_transfer",
-    "text": "The term 'error' means an unauthorised electronic fund transfer; an incorrect EFT to or from a consumer's account; an omission of an EFT from a periodic statement.",
-    "source_url": "https://www.ecfr.gov/current/title-12/chapter-X/part-1005/section-1005.11"
+    "text": "The term 'error' means an unauthorised electronic fund transfer; an incorrect electronic fund transfer to or from the consumer's account; an omission of an electronic fund transfer from a periodic statement; a computational or bookkeeping error made by the financial institution relating to an electronic fund transfer; the consumer's receipt of an incorrect amount of money from an electronic terminal; an electronic fund transfer not identified in accordance with the requirements of §1005.9 or §1005.10(a); or the consumer's request for documentation required by §1005.9 or §1005.10(a) or additional information or clarification concerning an electronic fund transfer.",
+    "source_url": "https://www.consumerfinance.gov/rules-policy/regulations/1005/11/",
+    "regulation": "1005",
+    "deadline_days": null,
+    "deadline_type": null,
+    "requires_provisional_credit": false,
+    "is_new_account_exception": false
   },
   {
-    "paragraph_id": "1026.13(a)(1)",
+    "paragraph_id": "1005.11(c)(1)",
+    "source": "Reg E",
+    "product_type": "money_transfer",
+    "text": "A financial institution shall investigate errors and report the results to the consumer within 10 business days of receiving a notice of error. The institution shall correct the error within one business day after determining that an error occurred.",
+    "source_url": "https://www.consumerfinance.gov/rules-policy/regulations/1005/11/",
+    "regulation": "1005",
+    "deadline_days": 10,
+    "deadline_type": "business",
+    "requires_provisional_credit": false,
+    "is_new_account_exception": false
+  },
+  {
+    "paragraph_id": "1005.11(c)(3)(i)",
+    "source": "Reg E",
+    "product_type": "money_transfer",
+    "text": "For errors involving accounts that have been open for 30 calendar days or less (new accounts), the institution may take up to 20 business days (instead of 10 business days) to investigate and resolve the error.",
+    "source_url": "https://www.consumerfinance.gov/rules-policy/regulations/1005/11/",
+    "regulation": "1005",
+    "deadline_days": 20,
+    "deadline_type": "business",
+    "requires_provisional_credit": false,
+    "is_new_account_exception": true
+  },
+  {
+    "paragraph_id": "1026.13(a)(3)",
     "source": "Reg Z",
     "product_type": "credit_card",
-    "text": "A billing error means a reflection on a periodic statement of an extension of credit that is not made to the consumer or to a person who has actual, implied, or apparent authority to use the consumer's credit card.",
-    "source_url": "https://www.ecfr.gov/current/title-12/chapter-X/part-1026/section-1026.13"
+    "text": "The term 'billing error' means a reflection on a periodic statement of an extension of credit that is not made to the consumer or to a person who has actual, implied, or apparent authority to use the consumer's credit card; a reflection on a periodic statement of an extension of credit for which the consumer requests additional clarification, including documentary evidence; a reflection on a periodic statement of the creditor's failure to credit properly a payment or other credit issued to the consumer's account; a reflection on a periodic statement of a computational or similar error of an accounting nature; a reflection on a periodic statement of an extension of credit for a property or service not accepted by the consumer or the consumer's designee; or the creditor's failure to mail or deliver a periodic statement to the consumer's last known address.",
+    "source_url": "https://www.consumerfinance.gov/rules-policy/regulations/1026/13/",
+    "regulation": "1026",
+    "deadline_days": null,
+    "deadline_type": null,
+    "requires_provisional_credit": false,
+    "is_new_account_exception": false
   },
   {
     "paragraph_id": "1026.13(c)(1)",
     "source": "Reg Z",
     "product_type": "credit_card",
-    "text": "The card issuer must acknowledge receipt of the billing error notice within 30 days of receiving it and must resolve the error within two complete billing cycles (not to exceed 90 days).",
-    "source_url": "https://www.ecfr.gov/current/title-12/chapter-X/part-1026/section-1026.13"
+    "text": "The card issuer must acknowledge receipt of the billing error notice in writing within 30 calendar days of receiving the notice, unless the card issuer corrects the billing error within that period.",
+    "source_url": "https://www.consumerfinance.gov/rules-policy/regulations/1026/13/",
+    "regulation": "1026",
+    "deadline_days": 30,
+    "deadline_type": "calendar",
+    "requires_provisional_credit": false,
+    "is_new_account_exception": false
   },
   {
-    "paragraph_id": "1026.13(d)(1)",
+    "paragraph_id": "1026.13(c)(2)",
     "source": "Reg Z",
     "product_type": "credit_card",
-    "text": "During a billing error investigation the creditor may not restrict or close an account because the billing error amount is unpaid, and may not report the amount as delinquent.",
-    "source_url": "https://www.ecfr.gov/current/title-12/chapter-X/part-1026/section-1026.13"
+    "text": "The card issuer must resolve the billing error within two complete billing cycles (but in no case later than 90 calendar days) after receiving the billing error notice. Resolution means either correcting the error or explaining why the account is correct.",
+    "source_url": "https://www.consumerfinance.gov/rules-policy/regulations/1026/13/",
+    "regulation": "1026",
+    "deadline_days": 90,
+    "deadline_type": "calendar",
+    "requires_provisional_credit": false,
+    "is_new_account_exception": false
   }
 ]

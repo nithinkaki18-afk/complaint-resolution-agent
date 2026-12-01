@@ -6,7 +6,9 @@
     "issue": "Problem with a transaction",
     "synthetic_error_reported_date": "2025-03-02",
     "synthetic_transaction_type": "EFT",
-    "synthetic_is_new_account": false
+    "synthetic_is_new_account": false,
+    "synthetic_first_deposit_date": null,
+    "synthetic_billing_cycle_days": null
   },
   {
     "complaint_id": "CFPB-1002",
@@ -15,7 +17,9 @@
     "issue": "Problem with a purchase shown on your statement",
     "synthetic_error_reported_date": "2025-03-05",
     "synthetic_transaction_type": "PURCHASE",
-    "synthetic_is_new_account": false
+    "synthetic_is_new_account": false,
+    "synthetic_first_deposit_date": null,
+    "synthetic_billing_cycle_days": 30
   },
   {
     "complaint_id": "CFPB-1003",
@@ -24,7 +28,9 @@
     "issue": "Money was not available when promised",
     "synthetic_error_reported_date": "2025-03-10",
     "synthetic_transaction_type": "ACH",
-    "synthetic_is_new_account": true
+    "synthetic_is_new_account": true,
+    "synthetic_first_deposit_date": "2025-02-25",
+    "synthetic_billing_cycle_days": null
   },
   {
     "complaint_id": "CFPB-1004",
@@ -33,7 +39,9 @@
     "issue": "Unexpected or other fees",
     "synthetic_error_reported_date": "2025-03-12",
     "synthetic_transaction_type": "ATM",
-    "synthetic_is_new_account": true
+    "synthetic_is_new_account": true,
+    "synthetic_first_deposit_date": "2025-02-26",
+    "synthetic_billing_cycle_days": null
   },
   {
     "complaint_id": "CFPB-1005",
@@ -42,6 +50,8 @@
     "issue": "Problem with a transaction",
     "synthetic_error_reported_date": "2025-03-14",
     "synthetic_transaction_type": "EFT",
-    "synthetic_is_new_account": false
+    "synthetic_is_new_account": false,
+    "synthetic_first_deposit_date": null,
+    "synthetic_billing_cycle_days": null
   }
 ]
